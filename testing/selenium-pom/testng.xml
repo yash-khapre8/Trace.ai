@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Trace.ai Selenium Automation Suite" verbose="1">
+    <listeners>
+        <listener class-name="com.traceai.listeners.ExtentTestListener"/>
+    </listeners>
+    <test name="E2E Functional Tests">
+        <classes>
+            <class name="com.traceai.tests.TC01_LoginTest"/>
+            <class name="com.traceai.tests.TC02_SignupTest"/>
+            <class name="com.traceai.tests.TC03_SubmitCodeTest"/>
+            <class name="com.traceai.tests.TC04_HistoryDetailTest"/>
+            <class name="com.traceai.tests.TC05_DuplicateSubmitTest"/>
+            <class name="com.traceai.tests.TC06_LogoutProtectedRouteTest"/>
+        </classes>
+    </test>
+</suite>

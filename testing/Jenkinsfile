@@ -1,0 +1,114 @@
+pipeline {
+    agent any
+
+    environment {
+        HEADLESS = 'true'
+        CYPRESS_BASE_URL = 'http://localhost:5173'
+        ELECTRON_RUN_AS_NODE = ''
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh 'npm --prefix server install'
+                sh 'npm --prefix client install'
+                sh 'npm --prefix testing/cypress install'
+            }
+        }
+
+        stage('Verify App & Database') {
+            steps {
+                sh '''
+                    echo "Checking backend health..."
+                    curl -sf http://localhost:5001/health
+                    echo "Checking frontend..."
+                    curl -sf -o /dev/null http://localhost:5173
+                '''
+            }
+        }
+
+        stage('Selenium POM Tests') {
+            steps {
+                catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                    sh 'cd testing/selenium-pom && mvn test -Dheadless=${HEADLESS}'
+                }
+            }
+        }
+
+        stage('Cypress E2E Tests') {
+            steps {
+                sh 'unset ELECTRON_RUN_AS_NODE && cd testing/cypress && npx cypress run'
+            }
+        }
+
+        stage('JMeter Load Tests') {
+            steps {
+                sh '''
+                    cd testing/jmeter
+                    rm -rf results ../reports/jmeter-html/tc08 ../reports/jmeter-html/tc09 ../reports/jmeter-html/tc10
+                    mkdir -p results ../reports/jmeter-html
+                    jmeter -n -t TC08_login_load.jmx -l results/TC08_results.jtl -e -o ../reports/jmeter-html/tc08
+                    jmeter -n -t TC09_history_load.jmx -l results/TC09_results.jtl -e -o ../reports/jmeter-html/tc09
+                    jmeter -n -t TC10_submit_load.jmx -l results/TC10_results.jtl -e -o ../reports/jmeter-html/tc10
+                '''
+            }
+        }
+
+        stage('Publish Reports') {
+            steps {
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'testing/reports/extent',
+                    reportFiles: 'ExtentReport.html',
+                    reportName: 'Extent Selenium Report'
+                ])
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'testing/reports/cypress',
+                    reportFiles: 'index.html',
+                    reportName: 'Cypress Mochawesome Report'
+                ])
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'testing/reports/jmeter-html/tc08',
+                    reportFiles: 'index.html',
+                    reportName: 'JMeter TC08 Login Dashboard'
+                ])
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'testing/reports/jmeter-html/tc09',
+                    reportFiles: 'index.html',
+                    reportName: 'JMeter TC09 History Dashboard'
+                ])
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'testing/reports/jmeter-html/tc10',
+                    reportFiles: 'index.html',
+                    reportName: 'JMeter TC10 Submit Dashboard'
+                ])
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'testing/screenshots/**/*, testing/logs/**/*, testing/jmeter/results/*.jtl, testing/reports/**/*', allowEmptyArchive: true
+        }
+    }
+}
